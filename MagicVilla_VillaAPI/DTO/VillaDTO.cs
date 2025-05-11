@@ -4,6 +4,7 @@ namespace MagicVilla_VillaAPI.DTO
 {
     public class VillaDTO
     {
+        
         public int Id { get; set; }
         //these dataAnotation ->API Controller handle them
         //i we wanna use them without ApiController attribute
@@ -11,7 +12,12 @@ namespace MagicVilla_VillaAPI.DTO
         [Required]
         [MaxLength(30)]
         public string Name { get; set; }
+        public string Details { get; set; }
+        [Required]
+        public double Rate { get; set; }
         public int Occupancy { get; set; }
-        public int Sqft { get; set; }   
+        public int Sqft { get; set; }
+        public string ImageUrl { get; set; }
+        public string Amenity { get; set; }
     }
 }

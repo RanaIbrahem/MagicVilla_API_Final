@@ -4,6 +4,7 @@ using MagicVilla_VillaAPI.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.JsonPatch;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace MagicVilla_VillaAPI.Controllers
 {
@@ -14,11 +15,17 @@ namespace MagicVilla_VillaAPI.Controllers
 
     public class VillaAPIController : ControllerBase
     {
+        private readonly ApplicationDbContext _db;
+
+        public VillaAPIController(ApplicationDbContext db)
+        {
+           _db = db;
+        }
         [HttpGet]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public ActionResult<IEnumerable<VillaDTO>> GetVillas()
         {
-            return Ok(VillaStore.villaList);
+            return Ok(_db.Villas.AsNoTracking());
         }
 
 
@@ -47,7 +54,7 @@ namespace MagicVilla_VillaAPI.Controllers
             {
                 return BadRequest("the id should not be zero");
             }
-            var villa = VillaStore.villaList.FirstOrDefault(v => v.Id == id);
+            var villa = _db.Villas.AsNoTracking().FirstOrDefault(v => v.Id == id);
             if (villa == null)
             {
                 return NotFound("there is no villa founded to display ");
@@ -76,7 +83,7 @@ namespace MagicVilla_VillaAPI.Controllers
             //    return BadRequest(ModelState);
             //}
 
-            if (VillaStore.villaList.FirstOrDefault(v => v.Name.ToLower() == villaDTO.Name.ToLower()) != null)
+            if (_db.Villas.FirstOrDefault(v => v.Name.ToLower() == villaDTO.Name.ToLower()) != null)
             {
                 //custome validation
                 ModelState.AddModelError("CustomError", "Villa already exists!");
@@ -91,9 +98,22 @@ namespace MagicVilla_VillaAPI.Controllers
             {
                 return StatusCode(StatusCodes.Status500InternalServerError);
             }
-            villaDTO.Id = VillaStore.villaList.OrderByDescending(v => v.Id).FirstOrDefault().Id + 1;
-            VillaStore.villaList.Add(villaDTO);
-            return CreatedAtRoute("GetVilla", new { id = villaDTO.Id }, villaDTO);
+            //i made this object because the method take VillaDTO
+            //but in the database we add Villa Class
+            Villa model = new()
+            {
+                Amenity = villaDTO.Amenity,
+                Details = villaDTO.Details,
+                Id = villaDTO.Id,
+                ImageUrl = villaDTO.ImageUrl,
+                Name = villaDTO.Name,
+                Rate = villaDTO.Rate,
+                Occupancy = villaDTO.Occupancy,
+                Sqft = villaDTO.Sqft,
+            };
+            _db.Villas.Add(model);
+            _db.SaveChanges();
+            return CreatedAtRoute("GetVilla", new { id = model.Id }, model);
             //return Ok(villaDTO);
         }
 
@@ -114,12 +134,13 @@ namespace MagicVilla_VillaAPI.Controllers
             {
                 return BadRequest("the id should not be zero");
             }
-            var villa = VillaStore.villaList.FirstOrDefault(v => v.Id == id);
+            var villa = _db.Villas.FirstOrDefault(v => v.Id == id);
             if (villa == null)
             {
                 return NotFound("No Villa Founded to Delete!");
             }
-            VillaStore.villaList.Remove(villa);
+            _db.Villas.Remove(villa);
+            _db.SaveChanges();
             return NoContent();
         }
 
@@ -146,16 +167,21 @@ namespace MagicVilla_VillaAPI.Controllers
             {
                 return BadRequest("the id is not valid");
             }
-            var villa = VillaStore.villaList.FirstOrDefault(v => v.Id == id);
-            if (villa == null)
+            Villa model = new()
             {
-                return NotFound("No Villa Founded to Update!");
-            }
-            villa.Name = villaDTO.Name;
-            villa.Occupancy = villaDTO.Occupancy;
-            villa.Sqft = villaDTO.Sqft;
+                Amenity = villaDTO.Amenity,
+                Details = villaDTO.Details,
+                Id = villaDTO.Id,
+                ImageUrl = villaDTO.ImageUrl,
+                Name = villaDTO.Name,
+                Rate = villaDTO.Rate,
+                Occupancy = villaDTO.Occupancy,
+                Sqft = villaDTO.Sqft,
+            };
+            _db.Villas.Update(model);
+            _db.SaveChanges();
             return NoContent();
-            //return CreatedAtRoute("UpdateVilla", new { id = villa.Id }, villa);
+          // return CreatedAtRoute("UpdateVilla", new { id = model.Id }, model);
         }
 
 
@@ -176,6 +202,7 @@ namespace MagicVilla_VillaAPI.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         public IActionResult UpdatePartialVilla(int id, JsonPatchDocument<VillaDTO> patchDto)
         {
+            
             if (patchDto == null)
             {
                 return BadRequest("the villa can not be null!");
@@ -184,13 +211,47 @@ namespace MagicVilla_VillaAPI.Controllers
             {
                 return BadRequest("the id is not valid");
             }
-            var villa = VillaStore.villaList.FirstOrDefault(v => v.Id == id);
+            //EF Core make track to 2 id in the same time 
+            //so if wa do not use AsNoTracking  it will give us an error
+            //because the id is already tracked
+            //but actually we wanna track the model id
+            var villa = _db.Villas.AsNoTracking().FirstOrDefault(v => v.Id == id);
             if (villa == null)
             {
                 return NotFound("No Villa Founded to Update!");
             }
-            patchDto.ApplyTo(villa, ModelState);
-            if(!ModelState.IsValid)
+
+            //i wanna convert the villa object to VillaDTO
+            //so i can use the ApplyTo method
+            //because the ApplyTo method take the object of type VillaDTO
+            VillaDTO villaDTO = new()
+            {
+                Amenity = villa.Amenity,
+                Details = villa.Details,
+                Id = villa.Id,
+                ImageUrl = villa.ImageUrl,
+                Name = villa.Name,
+                Rate = villa.Rate,
+                Occupancy = villa.Occupancy,
+                Sqft = villa.Sqft,
+            };
+            patchDto.ApplyTo(villaDTO, ModelState);
+            //then convert it back to Villa to update the specific
+            //row in the DB
+            Villa model = new()
+            {
+                Amenity = villaDTO.Amenity,
+                Details = villaDTO.Details,
+                Id = villaDTO.Id,
+                ImageUrl = villaDTO.ImageUrl,
+                Name = villaDTO.Name,
+                Rate = villaDTO.Rate,
+                Occupancy = villaDTO.Occupancy,
+                Sqft = villaDTO.Sqft,
+            };
+            _db.Villas.Update(model);
+            _db.SaveChanges();
+            if (!ModelState.IsValid)
             {
                 return BadRequest(ModelState);
             }
