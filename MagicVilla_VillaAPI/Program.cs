@@ -3,7 +3,16 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+//edit this service for patch http request
+//with 2 packages
+builder.Services.AddControllers(options =>
+{
+    //to display error massage when the user ask for another type 
+    //except the json and xml =>error 406 not acceptable
+    options.ReturnHttpNotAcceptable = true;
+}).AddNewtonsoftJson().AddXmlDataContractSerializerFormatters();
+//AddXmlDataContractSerializerFormatters()=>to return data as xml
+
 //builder.Services.AddOpenApi();
 builder.Services.AddSwaggerGen();
 
