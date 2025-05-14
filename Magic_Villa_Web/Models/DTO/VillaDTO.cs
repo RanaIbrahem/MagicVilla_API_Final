@@ -1,10 +1,10 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace MagicVilla_VillaAPI.DTO
+namespace Magic_Villa_Web.Models.DTO
 {
     public class VillaDTO
     {
-        
+
         public int Id { get; set; }
         //these dataAnotation ->API Controller handle them
         //i we wanna use them without ApiController attribute
